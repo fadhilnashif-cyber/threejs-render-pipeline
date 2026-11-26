@@ -1,0 +1,9 @@
+{
+  "name": "threejs-render-pipeline",
+  "private": true,
+  "description": "Deterministic Three.js PNG-sequence render pipeline (sharded GitHub Actions). No secrets.",
+  "dependencies": {
+    "three": "0.170.0",
+    "puppeteer": "23.11.1"
+  }
+}

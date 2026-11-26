@@ -1,0 +1,98 @@
+name: render-frames
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: 'label run (bebas, untuk nama artifact final)'
+        required: false
+        default: 'v3'
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shard: 0, start: 0, end: 45 }
+          - { shard: 1, start: 45, end: 90 }
+          - { shard: 2, start: 90, end: 135 }
+          - { shard: 3, start: 135, end: 180 }
+          - { shard: 4, start: 180, end: 225 }
+          - { shard: 5, start: 225, end: 270 }
+          - { shard: 6, start: 270, end: 315 }
+          - { shard: 7, start: 315, end: 360 }
+          - { shard: 8, start: 360, end: 405 }
+          - { shard: 9, start: 405, end: 450 }
+          - { shard: 10, start: 450, end: 495 }
+          - { shard: 11, start: 495, end: 540 }
+          - { shard: 12, start: 540, end: 585 }
+          - { shard: 13, start: 585, end: 630 }
+          - { shard: 14, start: 630, end: 675 }
+          - { shard: 15, start: 675, end: 720 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install deps (three + puppeteer Chrome)
+        run: npm install --no-audit --no-fund
+      - name: Render shard (deterministic, seeded)
+        run: node render.cjs --start ${{ matrix.start }} --end ${{ matrix.end }} --out frames
+      - name: Encode segment MP4 (codec params identik semua shard)
+        run: |
+          ffmpeg -y -framerate 60 -start_number ${{ matrix.start }} -i frames/f_%04d.png -frames:v 45 \
+            -c:v libx264 -preset medium -crf 17 -pix_fmt yuv420p -r 60 seg_${{ matrix.shard }}.mp4
+          cp frames/f_$(printf %04d ${{ matrix.start }}).png first-${{ matrix.shard }}.png
+          cp frames/f_$(printf %04d $(( ${{ matrix.end }} - 1 ))).png last-${{ matrix.shard }}.png
+          ffprobe -v error -count_frames -show_entries stream=nb_read_frames,width,height,r_frame_rate -of default=noprint_wrappers=1 seg_${{ matrix.shard }}.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: seg-${{ matrix.shard }}
+          path: |
+            seg_${{ matrix.shard }}.mp4
+            first-${{ matrix.shard }}.png
+            last-${{ matrix.shard }}.png
+          retention-days: 7
+  identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        side: [a, b]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install deps
+        run: npm install --no-audit --no-fund
+      - name: Render identity frames (0, 360, 719) — mesin independen
+        run: node render.cjs --frames 0,360,719 --out idframes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: identity-${{ matrix.side }}
+          path: idframes/*.png
+          retention-days: 7
+  combine:
+    needs: shard
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: seg-*
+          path: segs
+          merge-multiple: true
+      - name: Concat segments + verify
+        run: |
+          ls segs
+          for i in $(seq 0 15); do echo "file '$PWD/segs/seg_$i.mp4'"; done > list.txt
+          ffmpeg -y -f concat -safe 0 -i list.txt -c copy demo-final.mp4
+          ffprobe -v error -count_frames -show_entries stream=width,height,r_frame_rate,nb_read_frames,duration -of default=noprint_wrappers=1 demo-final.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: demo-final-${{ inputs.label }}
+          path: demo-final.mp4
+          retention-days: 7
