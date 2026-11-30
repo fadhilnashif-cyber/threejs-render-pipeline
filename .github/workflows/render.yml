@@ -14,22 +14,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { shard: 0, start: 0, end: 45 }
-          - { shard: 1, start: 45, end: 90 }
-          - { shard: 2, start: 90, end: 135 }
-          - { shard: 3, start: 135, end: 180 }
-          - { shard: 4, start: 180, end: 225 }
-          - { shard: 5, start: 225, end: 270 }
-          - { shard: 6, start: 270, end: 315 }
-          - { shard: 7, start: 315, end: 360 }
-          - { shard: 8, start: 360, end: 405 }
-          - { shard: 9, start: 405, end: 450 }
-          - { shard: 10, start: 450, end: 495 }
-          - { shard: 11, start: 495, end: 540 }
-          - { shard: 12, start: 540, end: 585 }
-          - { shard: 13, start: 585, end: 630 }
-          - { shard: 14, start: 630, end: 675 }
-          - { shard: 15, start: 675, end: 720 }
+          - { shard: 0, start: 0, end: 15 }
+          - { shard: 1, start: 15, end: 30 }
+          - { shard: 2, start: 30, end: 45 }
+          - { shard: 3, start: 45, end: 60 }
+          - { shard: 4, start: 60, end: 75 }
+          - { shard: 5, start: 75, end: 90 }
+          - { shard: 6, start: 90, end: 105 }
+          - { shard: 7, start: 105, end: 120 }
+          - { shard: 8, start: 120, end: 135 }
+          - { shard: 9, start: 135, end: 150 }
+          - { shard: 10, start: 150, end: 165 }
+          - { shard: 11, start: 165, end: 180 }
+          - { shard: 12, start: 180, end: 195 }
+          - { shard: 13, start: 195, end: 210 }
+          - { shard: 14, start: 210, end: 225 }
+          - { shard: 15, start: 225, end: 240 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -43,7 +43,7 @@ jobs:
         run: node render.cjs --start ${{ matrix.start }} --end ${{ matrix.end }} --out frames
       - name: Encode segment MP4 (codec params identik semua shard)
         run: |
-          ffmpeg -y -framerate 60 -start_number ${{ matrix.start }} -i frames/f_%04d.png -frames:v 45 \
+          ffmpeg -y -framerate 60 -start_number ${{ matrix.start }} -i frames/f_%04d.png -frames:v 15 \
             -c:v libx264 -preset medium -crf 17 -pix_fmt yuv420p -r 60 seg_${{ matrix.shard }}.mp4
           cp frames/f_$(printf %04d ${{ matrix.start }}).png first-${{ matrix.shard }}.png
           cp frames/f_$(printf %04d $(( ${{ matrix.end }} - 1 ))).png last-${{ matrix.shard }}.png
@@ -71,7 +71,7 @@ jobs:
       - name: Install deps
         run: npm install --no-audit --no-fund
       - name: Render identity frames (0, 360, 719) — mesin independen
-        run: node render.cjs --frames 0,360,719 --out idframes
+        run: node render.cjs --frames 0,120,239 --out idframes
       - uses: actions/upload-artifact@v4
         with:
           name: identity-${{ matrix.side }}
